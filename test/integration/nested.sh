@@ -13,8 +13,8 @@
 #   T8-T12  the sandbox command inside: a nested `open-network` sandbox made, entered, its home and USER
 #   T34     /tmp is 1777 in both (a tmpfs, from the templates: buildah#6503 can leave it 755)
 #   T13-T16 a mitm-proxy and a proxy-client sandbox inside: the client's only way out is the
-#           proxy (proxy-network.sh, run inside)
-#   T22     also in proxy-network.sh: the proxy's approve through sandbox exec
+#           proxy (proxy-network.bats, run inside)
+#   T22     also in proxy-network.bats: the proxy's approve through sandbox exec
 #   T17-T18 those three are hardened (no capabilities, no new privileges) and still work
 #   T19     sandbox inspect on the nested claude, recognised as a sandbox by its label
 #   T20     sandbox rm refuses a container that isn't a sandbox, unless --force
@@ -22,10 +22,10 @@
 #   T23     the nested claude's own config (/workspace/.devcontainer) is read-only inside
 #   T24-T27 sandboxes from their project's own config (inplace.bats, run inside with bats): --inplace, an
 #           agent's git commit of the config refused until trust, trust, export
-#   T30-T33 --workspace --policy git-readonly --agent-policy (git-protection.sh, run inside): every
+#   T30-T33 --workspace --policy git-readonly --agent-policy (git-protection.bats, run inside): every
 #           .git read-only and the folders above it bound onto themselves, git only reads, nothing
 #           can be moved; a .git replaced from outside while it runs, and a repo made later, refused
-#   T35-T37 --workspace without a policy (git-protection.sh): hooks and config read-only, each .git
+#   T35-T37 --workspace without a policy (git-protection.bats): hooks and config read-only, each .git
 #           and the folders above bound onto themselves, git commits but nothing can be moved; a
 #           rebase left in progress with an exec line is warned about
 #   T38     sandbox enter --root right after new: the root-shell policy added (runArgs as
@@ -92,8 +92,8 @@ sandbox enter "$N" </dev/null >"$LOG/up.log" 2>&1 || die "sandbox enter $N faile
 # The build under test, where install.sh puts it (npm's prefix, or ~/.local if that isn't writable,
 # for this install only), so it replaces the release instead of sitting next to it.
 { podman cp "$TARBALL" "$N:/tmp/podman-agent-sandbox.tgz" \
-    && podman cp "$here/proxy-network.sh" "$N:/tmp/proxy-network.sh" \
-    && podman cp "$here/git-protection.sh" "$N:/tmp/git-protection.sh" \
+    && podman cp "$here/proxy-network.bats" "$N:/tmp/proxy-network.bats" \
+    && podman cp "$here/git-protection.bats" "$N:/tmp/git-protection.bats" \
     && podman exec -u "$U" "$N" bash -c 'rm -rf /tmp/integration /tmp/bats-lib; mkdir /tmp/integration /tmp/bats-lib' \
     && podman cp "$here/inplace.bats" "$N:/tmp/integration/inplace.bats" \
     && podman cp "$here/helpers.bash" "$N:/tmp/integration/helpers.bash" \
@@ -134,7 +134,7 @@ run "T11 nested claude's home is its volume" 'u=$(id -un); d=$(podman container 
 run "T12 USER, LOGNAME in a sandbox enter shell" 'got=$(echo "echo \"[\$USER][\$LOGNAME]\"" | sandbox enter claude 2>/dev/null | tail -n 1); u=$(id -un); echo "got $got, expected [$u][$u]"; [ "$got" = "[$u][$u]" ]'
 
 # T13-T16 and T22 run inside, as one script: their PASS/FAIL lines are printed as they are.
-podman exec -u "$U" "$N" bash -lc 'bash /tmp/proxy-network.sh ~/proxy-network-logs' >"$LOG/proxy-network.log" 2>&1
+podman exec -u "$U" "$N" bash -lc 'bash /tmp/proxy-network.bats ~/proxy-network-logs' >"$LOG/proxy-network.log" 2>&1
 pn=$?
 grep -E '^(PASS|FAIL|      \|)' "$LOG/proxy-network.log"
 if ((pn >= 99)) || ! grep -q '^failed: ' "$LOG/proxy-network.log"; then
@@ -164,7 +164,7 @@ if ! grep -q '^1\.\.' "$LOG/inplace.log" || ((ip != 0 && nf == 0)); then
 fi
 failed=$((failed + nf))
 # T30-T33 and T35-T37 run inside, as one script, like T24-T27.
-podman exec -u "$U" "$N" bash -lc 'bash /tmp/git-protection.sh ~/git-protection-logs' >"$LOG/git-protection.log" 2>&1
+podman exec -u "$U" "$N" bash -lc 'bash /tmp/git-protection.bats ~/git-protection-logs' >"$LOG/git-protection.log" 2>&1
 gr=$?
 grep -E '^(PASS|FAIL|      \|)' "$LOG/git-protection.log"
 if ((gr >= 99)) || ! grep -q '^failed: ' "$LOG/git-protection.log"; then

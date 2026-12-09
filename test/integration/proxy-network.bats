@@ -1,8 +1,8 @@
 #!/bin/bash
-# proxy-network.sh — the bundled mitm-proxy and proxy-client templates in a sandbox that runs
+# proxy-network.bats — the bundled mitm-proxy and proxy-client templates in a sandbox that runs
 # containers of its own (nested-containers): the client's only way out is the proxy.
 #
-#   test/integration/proxy-network.sh [LOG_DIR]
+#   test/integration/proxy-network.bats [LOG_DIR]   (a bash script for now: run it with bash)
 #
 # Run INSIDE that sandbox (nested.sh copies it in and runs it there), with `sandbox` on PATH. Makes
 # the sandboxes `proxy` (mitm-proxy) and `work` (proxy-client) in $SANDBOX_DIR (default

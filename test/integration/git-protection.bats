@@ -1,9 +1,9 @@
 #!/bin/bash
-# git-protection.sh — sandbox new --workspace's git protection, end to end, with --policy
+# git-protection.bats — sandbox new --workspace's git protection, end to end, with --policy
 # git-readonly --agent-policy and without it (the default), in a sandbox that runs containers of its
 # own (nested-containers).
 #
-#   test/integration/git-protection.sh [LOG_DIR]
+#   test/integration/git-protection.bats [LOG_DIR]   (a bash script for now: run it with bash)
 #
 # Run INSIDE that sandbox (nested.sh copies it in and runs it there), with `sandbox` on PATH (SB=...
 # for another command, e.g. SB="node ~/podman-agent-sandbox/bin/sandbox.js"). Makes the sandbox
