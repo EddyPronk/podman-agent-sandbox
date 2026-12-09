@@ -20,7 +20,7 @@
 #   T20     sandbox rm refuses a container that isn't a sandbox, unless --force
 #   T29     ... also when its config folder is in SANDBOX_DIR: only the label counts
 #   T23     the nested claude's own config (/workspace/.devcontainer) is read-only inside
-#   T24-T27 sandboxes from their project's own config (inplace.sh, run inside): --inplace, an
+#   T24-T27 sandboxes from their project's own config (inplace.bats, run inside): --inplace, an
 #           agent's git commit of the config refused until trust, trust, export
 #   T30-T33 --workspace --policy git-readonly --agent-policy (git-protection.sh, run inside): every
 #           .git read-only and the folders above it bound onto themselves, git only reads, nothing
@@ -89,7 +89,7 @@ sandbox enter "$N" </dev/null >"$LOG/up.log" 2>&1 || die "sandbox enter $N faile
 # for this install only), so it replaces the release instead of sitting next to it.
 { podman cp "$TARBALL" "$N:/tmp/podman-agent-sandbox.tgz" \
     && podman cp "$here/proxy-network.sh" "$N:/tmp/proxy-network.sh" \
-    && podman cp "$here/inplace.sh" "$N:/tmp/inplace.sh" \
+    && podman cp "$here/inplace.bats" "$N:/tmp/inplace.bats" \
     && podman cp "$here/git-protection.sh" "$N:/tmp/git-protection.sh" \
     && podman exec -u "$U" "$N" bash -lc \
         'prefix=$(npm config get prefix); if [ ! -w "$prefix/lib/node_modules" ]; then prefix=~/.local; fi
@@ -143,7 +143,7 @@ run "T29 sandbox rm refuses an unlabelled container whose config is in SANDBOX_D
     [ $s -ne 0 ] && echo "$out" | grep -q "made before 0.6.0" && sandbox rm --force t29 && ! podman container exists t29; s=$?; rm -r $d; exit $s'
 run "T23 the nested claude's own config is read-only inside, its workspace writable" 'podman exec claude sh -c "touch /workspace/.devcontainer/t23" 2>&1 && { echo "/workspace/.devcontainer is writable"; exit 1; }; podman exec claude sh -c "touch /workspace/t23 && rm /workspace/t23"'
 # T24-T27 run inside, as one script, like T13-T16.
-podman exec -u "$U" "$N" bash -lc 'bash /tmp/inplace.sh ~/inplace-logs' >"$LOG/inplace.log" 2>&1
+podman exec -u "$U" "$N" bash -lc 'bash /tmp/inplace.bats ~/inplace-logs' >"$LOG/inplace.log" 2>&1
 ip=$?
 grep -E '^(PASS|FAIL|      \|)' "$LOG/inplace.log"
 if ((ip >= 99)) || ! grep -q '^failed: ' "$LOG/inplace.log"; then

@@ -1,8 +1,8 @@
 #!/bin/bash
-# inplace.sh — sandboxes that use their project's own config (sandbox new --inplace, sandbox export),
+# inplace.bats — sandboxes that use their project's own config (sandbox new --inplace, sandbox export),
 # end to end, in a sandbox that runs containers of its own (nested-containers).
 #
-#   test/integration/inplace.sh [LOG_DIR]
+#   test/integration/inplace.bats [LOG_DIR]   (a bash script for now: run it with bash)
 #
 # Run INSIDE that sandbox (nested.sh copies it in and runs it there), with `sandbox` on PATH. Makes
 # the sandboxes `ip` and `ex` in $SANDBOX_DIR (default ~/sandboxes) around two new git projects in
