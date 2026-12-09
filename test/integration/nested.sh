@@ -20,7 +20,7 @@
 #   T20     sandbox rm refuses a container that isn't a sandbox, unless --force
 #   T29     ... also when its config folder is in SANDBOX_DIR: only the label counts
 #   T23     the nested claude's own config (/workspace/.devcontainer) is read-only inside
-#   T24-T27 sandboxes from their project's own config (inplace.sh, run inside): --inplace, an
+#   T24-T27 sandboxes from their project's own config (inplace.bats, run inside with bats): --inplace, an
 #           agent's git commit of the config refused until trust, trust, export
 #   T30-T33 --workspace --policy git-readonly --agent-policy (git-protection.sh, run inside): every
 #           .git read-only and the folders above it bound onto themselves, git only reads, nothing
@@ -78,6 +78,10 @@ die() {   # MESSAGE LOGFILE: setting up failed
 
 # Set up: the sandbox (`sandbox new` writes its seccomp profile), and the package inside.
 command -v sandbox >/dev/null || { echo "nested.sh: no sandbox on PATH; npm install -g $TARBALL first"; exit 99; }
+# bats and its libraries (devDependencies), copied inside for the tests written in bats.
+BATS_LIBS=$here/../../node_modules
+[[ -x $BATS_LIBS/bats/bin/bats && -d $BATS_LIBS/bats-support && -d $BATS_LIBS/bats-assert ]] \
+    || { echo "nested.sh: no bats in $BATS_LIBS; npm ci first"; exit 99; }
 if [[ ! -d $SANDBOX_DIR/$N ]]; then
     mkdir -p "$SANDBOX_DIR"
     sandbox new "$N" --template nested-containers >"$LOG/new.log" 2>&1 || die "sandbox new failed" "$LOG/new.log"
@@ -89,8 +93,13 @@ sandbox enter "$N" </dev/null >"$LOG/up.log" 2>&1 || die "sandbox enter $N faile
 # for this install only), so it replaces the release instead of sitting next to it.
 { podman cp "$TARBALL" "$N:/tmp/podman-agent-sandbox.tgz" \
     && podman cp "$here/proxy-network.sh" "$N:/tmp/proxy-network.sh" \
-    && podman cp "$here/inplace.sh" "$N:/tmp/inplace.sh" \
     && podman cp "$here/git-protection.sh" "$N:/tmp/git-protection.sh" \
+    && podman exec -u "$U" "$N" bash -c 'rm -rf /tmp/integration /tmp/bats-lib; mkdir /tmp/integration /tmp/bats-lib' \
+    && podman cp "$here/inplace.bats" "$N:/tmp/integration/inplace.bats" \
+    && podman cp "$here/helpers.bash" "$N:/tmp/integration/helpers.bash" \
+    && podman cp "$BATS_LIBS/bats" "$N:/tmp/bats-lib/" \
+    && podman cp "$BATS_LIBS/bats-support" "$N:/tmp/bats-lib/" \
+    && podman cp "$BATS_LIBS/bats-assert" "$N:/tmp/bats-lib/" \
     && podman exec -u "$U" "$N" bash -lc \
         'prefix=$(npm config get prefix); if [ ! -w "$prefix/lib/node_modules" ]; then prefix=~/.local; fi
          npm install -g --prefix "$prefix" --no-fund --no-audit /tmp/podman-agent-sandbox.tgz'
@@ -142,14 +151,18 @@ run "T29 sandbox rm refuses an unlabelled container whose config is in SANDBOX_D
     out=$(sandbox rm t29 2>&1); s=$?; echo "$out"; podman container exists t29 || { echo "t29 was removed without --force"; exit 1; }
     [ $s -ne 0 ] && echo "$out" | grep -q "made before 0.6.0" && sandbox rm --force t29 && ! podman container exists t29; s=$?; rm -r $d; exit $s'
 run "T23 the nested claude's own config is read-only inside, its workspace writable" 'podman exec claude sh -c "touch /workspace/.devcontainer/t23" 2>&1 && { echo "/workspace/.devcontainer is writable"; exit 1; }; podman exec claude sh -c "touch /workspace/t23 && rm /workspace/t23"'
-# T24-T27 run inside, as one script, like T13-T16.
-podman exec -u "$U" "$N" bash -lc 'bash /tmp/inplace.sh ~/inplace-logs' >"$LOG/inplace.log" 2>&1
+# T24-T27 run inside, with bats (inplace.bats). Its TAP lines are printed as PASS and FAIL lines, a
+# failure's details under it; each test's output is in ~/inplace-logs/tests inside.
+podman exec -u "$U" "$N" bash -lc 'rm -rf ~/inplace-logs/tests; mkdir -p ~/inplace-logs   # bats makes tests/, not its parent
+    BATS_LIB_PATH=/tmp/bats-lib LOG=~/inplace-logs /tmp/bats-lib/bats/bin/bats --tap \
+        --gather-test-outputs-in ~/inplace-logs/tests /tmp/integration/inplace.bats' >"$LOG/inplace.log" 2>&1
 ip=$?
-grep -E '^(PASS|FAIL|      \|)' "$LOG/inplace.log"
-if ((ip >= 99)) || ! grep -q '^failed: ' "$LOG/inplace.log"; then
-    echo "FAIL  T24-T27 did not run (exit $ip)"; tail -n 30 "$LOG/inplace.log" | sed 's/^/      | /'; ip=1
+sed -nE 's/^ok [0-9]+ /PASS  /p; s/^not ok [0-9]+ /FAIL  /p; s/^# /      | /p' "$LOG/inplace.log"
+nf=$(grep -c '^not ok ' "$LOG/inplace.log")
+if ! grep -q '^1\.\.' "$LOG/inplace.log" || ((ip != 0 && nf == 0)); then
+    echo "FAIL  T24-T27 did not run (exit $ip)"; tail -n 30 "$LOG/inplace.log" | sed 's/^/      | /'; nf=1
 fi
-failed=$((failed + ip))
+failed=$((failed + nf))
 # T30-T33 and T35-T37 run inside, as one script, like T24-T27.
 podman exec -u "$U" "$N" bash -lc 'bash /tmp/git-protection.sh ~/git-protection-logs' >"$LOG/git-protection.log" 2>&1
 gr=$?
