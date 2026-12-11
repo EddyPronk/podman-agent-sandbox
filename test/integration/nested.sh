@@ -92,10 +92,10 @@ sandbox enter "$N" </dev/null >"$LOG/up.log" 2>&1 || die "sandbox enter $N faile
 # The build under test, where install.sh puts it (npm's prefix, or ~/.local if that isn't writable,
 # for this install only), so it replaces the release instead of sitting next to it.
 { podman cp "$TARBALL" "$N:/tmp/podman-agent-sandbox.tgz" \
-    && podman cp "$here/proxy-network.bats" "$N:/tmp/proxy-network.bats" \
     && podman cp "$here/git-protection.bats" "$N:/tmp/git-protection.bats" \
     && podman exec -u "$U" "$N" bash -c 'rm -rf /tmp/integration /tmp/bats-lib; mkdir /tmp/integration /tmp/bats-lib' \
     && podman cp "$here/inplace.bats" "$N:/tmp/integration/inplace.bats" \
+    && podman cp "$here/proxy-network.bats" "$N:/tmp/integration/proxy-network.bats" \
     && podman cp "$here/helpers.bash" "$N:/tmp/integration/helpers.bash" \
     && podman cp "$BATS_LIBS/bats" "$N:/tmp/bats-lib/" \
     && podman cp "$BATS_LIBS/bats-support" "$N:/tmp/bats-lib/" \
@@ -117,6 +117,22 @@ run() {   # NAME COMMAND: run COMMAND inside, in a login shell like `sandbox ent
     fi
 }
 
+bats_inside() {   # SUITE RANGE: run SUITE.bats inside with bats, and report
+    # Its TAP lines are printed as PASS and FAIL lines, a failure's details under it; each test's
+    # output is in ~/SUITE-logs/tests inside. RANGE names its tests, for when the suite didn't run.
+    local suite=$1 range=$2 out="$LOG/$1.log" s nf
+    podman exec -u "$U" "$N" bash -lc "rm -rf ~/$suite-logs/tests; mkdir -p ~/$suite-logs   # bats makes tests/, not its parent
+        BATS_LIB_PATH=/tmp/bats-lib LOG=~/$suite-logs /tmp/bats-lib/bats/bin/bats --tap \\
+            --gather-test-outputs-in ~/$suite-logs/tests /tmp/integration/$suite.bats" >"$out" 2>&1
+    s=$?
+    sed -nE 's/^ok [0-9]+ /PASS  /p; s/^not ok [0-9]+ /FAIL  /p; s/^# /      | /p' "$out"
+    nf=$(grep -c '^not ok ' "$out")
+    if ! grep -q '^1\.\.' "$out" || ((s != 0 && nf == 0)); then
+        echo "FAIL  $range did not run (exit $s)"; tail -n 30 "$out" | sed 's/^/      | /'; nf=1
+    fi
+    failed=$((failed + nf))
+}
+
 run "T1 podman is installed"                 'podman --version'
 run "T2 podman info works (rootless setup)"  'podman info --format "{{.Host.Security.Rootless}} {{.Store.GraphDriverName}}" | tee /dev/stderr | grep -q ^true'
 run "T3 run a container"                     'podman run --rm docker.io/library/alpine:latest echo hello-from-inner'
@@ -133,14 +149,8 @@ run "T34 /tmp is world-writable and sticky (1777) in nested and in the nested cl
 run "T11 nested claude's home is its volume" 'u=$(id -un); d=$(podman container inspect claude --format "{{range .Mounts}}{{if eq .Name \"claude-home\"}}{{.Destination}}{{end}}{{end}}"); echo "home volume at [$d], expected /home/$u"; [ "$d" = "/home/$u" ]'
 run "T12 USER, LOGNAME in a sandbox enter shell" 'got=$(echo "echo \"[\$USER][\$LOGNAME]\"" | sandbox enter claude 2>/dev/null | tail -n 1); u=$(id -un); echo "got $got, expected [$u][$u]"; [ "$got" = "[$u][$u]" ]'
 
-# T13-T16 and T22 run inside, as one script: their PASS/FAIL lines are printed as they are.
-podman exec -u "$U" "$N" bash -lc 'bash /tmp/proxy-network.bats ~/proxy-network-logs' >"$LOG/proxy-network.log" 2>&1
-pn=$?
-grep -E '^(PASS|FAIL|      \|)' "$LOG/proxy-network.log"
-if ((pn >= 99)) || ! grep -q '^failed: ' "$LOG/proxy-network.log"; then
-    echo "FAIL  T13-T16, T22 did not run (exit $pn)"; tail -n 30 "$LOG/proxy-network.log" | sed 's/^/      | /'; pn=1
-fi
-failed=$((failed + pn))
+# T13-T16 and T22 run inside, with bats; the proxy and client they make stay for T17.
+bats_inside proxy-network "T13-T16, T22"
 
 # The hardened templates (claude, mitm-proxy, proxy-client), on the containers made above.
 run "T17 claude, proxy, work: no capabilities, no new privileges" 'f=; for c in claude proxy work; do s=$(podman exec $c grep -E "^(CapBnd|NoNewPrivs):" /proc/self/status | tr -s "\t\n" "  "); echo "$c: [$s]"; [ "$s" = "CapBnd: 0000000000000000 NoNewPrivs: 1 " ] || f=1; done; [ -z "$f" ]'
@@ -151,18 +161,8 @@ run "T29 sandbox rm refuses an unlabelled container whose config is in SANDBOX_D
     out=$(sandbox rm t29 2>&1); s=$?; echo "$out"; podman container exists t29 || { echo "t29 was removed without --force"; exit 1; }
     [ $s -ne 0 ] && echo "$out" | grep -q "made before 0.6.0" && sandbox rm --force t29 && ! podman container exists t29; s=$?; rm -r $d; exit $s'
 run "T23 the nested claude's own config is read-only inside, its workspace writable" 'podman exec claude sh -c "touch /workspace/.devcontainer/t23" 2>&1 && { echo "/workspace/.devcontainer is writable"; exit 1; }; podman exec claude sh -c "touch /workspace/t23 && rm /workspace/t23"'
-# T24-T27 run inside, with bats (inplace.bats). Its TAP lines are printed as PASS and FAIL lines, a
-# failure's details under it; each test's output is in ~/inplace-logs/tests inside.
-podman exec -u "$U" "$N" bash -lc 'rm -rf ~/inplace-logs/tests; mkdir -p ~/inplace-logs   # bats makes tests/, not its parent
-    BATS_LIB_PATH=/tmp/bats-lib LOG=~/inplace-logs /tmp/bats-lib/bats/bin/bats --tap \
-        --gather-test-outputs-in ~/inplace-logs/tests /tmp/integration/inplace.bats' >"$LOG/inplace.log" 2>&1
-ip=$?
-sed -nE 's/^ok [0-9]+ /PASS  /p; s/^not ok [0-9]+ /FAIL  /p; s/^# /      | /p' "$LOG/inplace.log"
-nf=$(grep -c '^not ok ' "$LOG/inplace.log")
-if ! grep -q '^1\.\.' "$LOG/inplace.log" || ((ip != 0 && nf == 0)); then
-    echo "FAIL  T24-T27 did not run (exit $ip)"; tail -n 30 "$LOG/inplace.log" | sed 's/^/      | /'; nf=1
-fi
-failed=$((failed + nf))
+# T24-T27 run inside, with bats.
+bats_inside inplace T24-T27
 # T30-T33 and T35-T37 run inside, as one script, like T24-T27.
 podman exec -u "$U" "$N" bash -lc 'bash /tmp/git-protection.bats ~/git-protection-logs' >"$LOG/git-protection.log" 2>&1
 gr=$?
