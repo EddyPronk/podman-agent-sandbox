@@ -13,7 +13,7 @@
 #   T8-T12  the sandbox command inside: a nested `open-network` sandbox made, entered, its home and USER
 #   T34     /tmp is 1777 in both (a tmpfs, from the templates: buildah#6503 can leave it 755)
 #   T13-T16 a mitm-proxy and a proxy-client sandbox inside: the client's only way out is the
-#           proxy (proxy-network.bats, run inside)
+#           proxy (proxy-network.bats, run inside with bats)
 #   T22     also in proxy-network.bats: the proxy's approve through sandbox exec
 #   T17-T18 those three are hardened (no capabilities, no new privileges) and still work
 #   T19     sandbox inspect on the nested claude, recognised as a sandbox by its label
@@ -22,7 +22,7 @@
 #   T23     the nested claude's own config (/workspace/.devcontainer) is read-only inside
 #   T24-T27 sandboxes from their project's own config (inplace.bats, run inside with bats): --inplace, an
 #           agent's git commit of the config refused until trust, trust, export
-#   T30-T33 --workspace --policy git-readonly --agent-policy (git-protection.bats, run inside): every
+#   T30-T33 --workspace --policy git-readonly --agent-policy (git-protection.bats, run inside with bats): every
 #           .git read-only and the folders above it bound onto themselves, git only reads, nothing
 #           can be moved; a .git replaced from outside while it runs, and a repo made later, refused
 #   T35-T37 --workspace without a policy (git-protection.bats): hooks and config read-only, each .git
@@ -92,10 +92,10 @@ sandbox enter "$N" </dev/null >"$LOG/up.log" 2>&1 || die "sandbox enter $N faile
 # The build under test, where install.sh puts it (npm's prefix, or ~/.local if that isn't writable,
 # for this install only), so it replaces the release instead of sitting next to it.
 { podman cp "$TARBALL" "$N:/tmp/podman-agent-sandbox.tgz" \
-    && podman cp "$here/git-protection.bats" "$N:/tmp/git-protection.bats" \
     && podman exec -u "$U" "$N" bash -c 'rm -rf /tmp/integration /tmp/bats-lib; mkdir /tmp/integration /tmp/bats-lib' \
     && podman cp "$here/inplace.bats" "$N:/tmp/integration/inplace.bats" \
     && podman cp "$here/proxy-network.bats" "$N:/tmp/integration/proxy-network.bats" \
+    && podman cp "$here/git-protection.bats" "$N:/tmp/integration/git-protection.bats" \
     && podman cp "$here/helpers.bash" "$N:/tmp/integration/helpers.bash" \
     && podman cp "$BATS_LIBS/bats" "$N:/tmp/bats-lib/" \
     && podman cp "$BATS_LIBS/bats-support" "$N:/tmp/bats-lib/" \
@@ -163,14 +163,8 @@ run "T29 sandbox rm refuses an unlabelled container whose config is in SANDBOX_D
 run "T23 the nested claude's own config is read-only inside, its workspace writable" 'podman exec claude sh -c "touch /workspace/.devcontainer/t23" 2>&1 && { echo "/workspace/.devcontainer is writable"; exit 1; }; podman exec claude sh -c "touch /workspace/t23 && rm /workspace/t23"'
 # T24-T27 run inside, with bats.
 bats_inside inplace T24-T27
-# T30-T33 and T35-T37 run inside, as one script, like T24-T27.
-podman exec -u "$U" "$N" bash -lc 'bash /tmp/git-protection.bats ~/git-protection-logs' >"$LOG/git-protection.log" 2>&1
-gr=$?
-grep -E '^(PASS|FAIL|      \|)' "$LOG/git-protection.log"
-if ((gr >= 99)) || ! grep -q '^failed: ' "$LOG/git-protection.log"; then
-    echo "FAIL  T30-T37 did not run (exit $gr)"; tail -n 30 "$LOG/git-protection.log" | sed 's/^/      | /'; gr=1
-fi
-failed=$((failed + gr))
+# T30-T33 and T35-T37 run inside, with bats.
+bats_inside git-protection "T30-T33, T35-T37"
 
 run "T38 enter --root after new: adds root-shell, root installs a package, the user stays without capabilities; refused for a container made without it" 'd=${SANDBOX_DIR:-$HOME/sandboxes}
     for n in rt rt2; do sandbox rm $n >/dev/null 2>&1; podman volume rm -f $n-home >/dev/null 2>&1; rm -rf "$d/$n"; done

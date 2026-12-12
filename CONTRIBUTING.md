@@ -87,8 +87,8 @@ npm install -g --ignore-scripts ~/podman-agent-sandbox-X.Y.Z.tgz
     workflow runs it on GitHub. It needs `npm ci` first: it copies bats from `node_modules` into the
     sandbox, for the suites written in bats.
   - The integration tests are moving to [bats](https://github.com/bats-core/bats-core), one suite at a
-    time; `inplace.bats` (T24–T27) and `proxy-network.bats` (T13–T16, T22) are done. bats,
-    bats-support and bats-assert are
+    time; `proxy-network.bats` (T13–T16, T22), `inplace.bats` (T24–T27) and `git-protection.bats`
+    (T30–T37) are done. bats, bats-support and bats-assert are
     devDependencies. A suite loads `helpers.bash`, keeps the test's id first in its name (`@test "T24
     …"`), and cleans up in `setup_file` and `teardown_file`. Test bodies run with errexit on, so a
     command that may fail needs `|| true`, and a check that a command fails is `run` plus
