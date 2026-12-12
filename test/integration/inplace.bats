@@ -4,7 +4,7 @@
 #
 #   LOG=LOG_DIR bats --gather-test-outputs-in LOG_DIR/tests test/integration/inplace.bats
 #
-# Run INSIDE that sandbox (nested.sh copies it in, with bats, and runs it there), with `sandbox` on
+# Run INSIDE that sandbox (nested.bats copies it in, with bats, and runs it there), with `sandbox` on
 # PATH. Makes the sandboxes `ip` and `ex` in $SANDBOX_DIR (default ~/sandboxes) around two new git
 # projects in the home folder, then checks:
 #   T24  new --inplace --template open-network: the config is written into the project, with the marker;

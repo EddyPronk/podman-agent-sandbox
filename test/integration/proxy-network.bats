@@ -4,7 +4,7 @@
 #
 #   LOG=LOG_DIR bats --gather-test-outputs-in LOG_DIR/tests test/integration/proxy-network.bats
 #
-# Run INSIDE that sandbox (nested.sh copies it in, with bats, and runs it there), with `sandbox` on
+# Run INSIDE that sandbox (nested.bats copies it in, with bats, and runs it there), with `sandbox` on
 # PATH. Makes the sandboxes `proxy` (mitm-proxy) and `work` (proxy-client) in $SANDBOX_DIR (default
 # ~/sandboxes) unless they exist (PROXY=NAME and CLIENT=NAME for other names), then checks:
 #   T13     the proxy runs and listens on 8899
@@ -14,7 +14,7 @@
 #   T22a/b  the proxy's approve, through sandbox exec: a refused host is listed, nothing is added
 #           without a terminal; at one, y adds it and the client gets through
 # The tests run in order and build on each other: the others need T13's proxy and T14's client.
-# Both are left running (nested.sh checks them in T17). The enter logs are in LOG (default
+# Both are left running (nested.bats checks them in T17). The enter logs are in LOG (default
 # ~/proxy-network-logs). Needs the network: the proxy image builds from GitHub, and T15a and T22b
 # reach api.anthropic.com and example.org.
 

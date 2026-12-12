@@ -1,8 +1,8 @@
 #!/bin/bash
-# nested.sh — a sandbox that runs podman and sandboxes of its own, end to end, with a given build of
+# nested.bats — a sandbox that runs podman and sandboxes of its own, end to end, with a given build of
 # this package on both levels.
 #
-#   test/integration/nested.sh TARBALL [LOG_DIR]
+#   bash test/integration/nested.bats TARBALL [LOG_DIR]   (a bash script for now)
 #
 # TARBALL is an `npm pack` of this repo, installed globally on the host beforehand (sandbox on PATH).
 # Creates the sandbox `nested` (NESTED=NAME for another name) from the bundled template
@@ -45,7 +45,7 @@
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
-TARBALL=${1:?usage: nested.sh TARBALL [LOG_DIR]}
+TARBALL=${1:?usage: nested.bats TARBALL [LOG_DIR]}
 TARBALL=$(cd "$(dirname "$TARBALL")" && pwd -P)/$(basename "$TARBALL")
 LOG=${2:-nested-logs}
 mkdir -p "$LOG"
@@ -69,7 +69,7 @@ diagnose() {
 }
 
 die() {   # MESSAGE LOGFILE: setting up failed
-    echo "nested.sh: $1 (log: $2)"
+    echo "nested.bats: $1 (log: $2)"
     tail -n 40 "$2" | sed 's/^/      | /'
     diagnose >"$LOG/diagnostics.log" 2>&1
     cat "$LOG/diagnostics.log"
@@ -77,11 +77,11 @@ die() {   # MESSAGE LOGFILE: setting up failed
 }
 
 # Set up: the sandbox (`sandbox new` writes its seccomp profile), and the package inside.
-command -v sandbox >/dev/null || { echo "nested.sh: no sandbox on PATH; npm install -g $TARBALL first"; exit 99; }
+command -v sandbox >/dev/null || { echo "nested.bats: no sandbox on PATH; npm install -g $TARBALL first"; exit 99; }
 # bats and its libraries (devDependencies), copied inside for the tests written in bats.
 BATS_LIBS=$here/../../node_modules
 [[ -x $BATS_LIBS/bats/bin/bats && -d $BATS_LIBS/bats-support && -d $BATS_LIBS/bats-assert ]] \
-    || { echo "nested.sh: no bats in $BATS_LIBS; npm ci first"; exit 99; }
+    || { echo "nested.bats: no bats in $BATS_LIBS; npm ci first"; exit 99; }
 if [[ ! -d $SANDBOX_DIR/$N ]]; then
     mkdir -p "$SANDBOX_DIR"
     sandbox new "$N" --template nested-containers >"$LOG/new.log" 2>&1 || die "sandbox new failed" "$LOG/new.log"

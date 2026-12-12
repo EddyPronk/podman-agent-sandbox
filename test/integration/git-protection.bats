@@ -5,7 +5,7 @@
 #
 #   LOG=LOG_DIR bats --gather-test-outputs-in LOG_DIR/tests test/integration/git-protection.bats
 #
-# Run INSIDE that sandbox (nested.sh copies it in, with bats, and runs it there), with `sandbox` on
+# Run INSIDE that sandbox (nested.bats copies it in, with bats, and runs it there), with `sandbox` on
 # PATH (SB=... for another command, e.g. SB="node ~/podman-agent-sandbox/bin/sandbox.js"). Makes the
 # sandbox `gro` (git-readonly) and `gdf` (the default) in $SANDBOX_DIR (default ~/sandboxes), each
 # around a new project in the home folder with a repo at its top and one in libs/nested, then checks:
