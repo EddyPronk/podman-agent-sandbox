@@ -2,7 +2,7 @@
 #
 # Load it at the top of a .bats file with `load helpers`. It loads bats-support and bats-assert from
 # this checkout's node_modules (npm ci installs them, as devDependencies), then BATS_LIB_PATH:
-# nested.sh copies them into the nested sandbox and sets BATS_LIB_PATH there.
+# nested.bats copies them into the nested sandbox and sets BATS_LIB_PATH there.
 
 bats_require_minimum_version 1.5.0   # run ! and run -N
 
