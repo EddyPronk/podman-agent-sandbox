@@ -83,18 +83,19 @@ npm install -g --ignore-scripts ~/podman-agent-sandbox-X.Y.Z.tgz
 - **Integration tests** in `test/integration/` need rootless Podman. They build images, so they take
   minutes:
   - `nested.sh TARBALL [LOG_DIR]` makes a `nested-containers` sandbox, installs the `npm pack` tarball
-    in it, and runs T1–T22 there. Inside, it runs `proxy-network.sh` for the proxy tests. The `podman`
+    in it, and runs T1–T22 there. Inside, it runs `proxy-network.bats` for the proxy tests. The `podman`
     workflow runs it on GitHub. It needs `npm ci` first: it copies bats from `node_modules` into the
-    sandbox, for `inplace.bats`.
+    sandbox, for the suites written in bats.
   - The integration tests are moving to [bats](https://github.com/bats-core/bats-core), one suite at a
-    time; `inplace.bats` (T24–T27) is the first. bats, bats-support and bats-assert are
+    time; `proxy-network.bats` (T13–T16, T22), `inplace.bats` (T24–T27) and `git-protection.bats`
+    (T30–T37) are done. bats, bats-support and bats-assert are
     devDependencies. A suite loads `helpers.bash`, keeps the test's id first in its name (`@test "T24
     …"`), and cleans up in `setup_file` and `teardown_file`. Test bodies run with errexit on, so a
     command that may fail needs `|| true`, and a check that a command fails is `run` plus
     `assert_failure`, not `!`. The tests in a suite build on each other in order, so `--filter` on one
     of them alone may fail.
-  - `proxy-network.sh` can also run on its own, against a running proxy and client:
-    `PROXY=NAME CLIENT=NAME test/integration/proxy-network.sh`. T22 adds a line to the proxy's
+  - `proxy-network.bats` can also run on its own, against a running proxy and client:
+    `PROXY=NAME CLIENT=NAME npx bats test/integration/proxy-network.bats`. T22 adds a line to the proxy's
     allowlist, and removes it again.
   - `vscode-forwarding.sh` needs a desktop VS Code attached to a running sandbox. No workflow runs it;
     run it by hand with `VSCODE_SANDBOX=NAME` (see its header).
