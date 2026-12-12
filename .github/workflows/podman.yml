@@ -147,7 +147,16 @@ jobs:
           npm install -g ./podman-agent-sandbox-*.tgz
           sandbox --version
       - name: nested-containers sandbox, with claude, mitm-proxy and proxy-client sandboxes inside
-        run: bash test/integration/nested.bats podman-agent-sandbox-*.tgz nested-logs
+        run: |
+          mkdir -p nested-logs
+          TARBALL=$(ls podman-agent-sandbox-*.tgz) LOG=nested-logs \
+            npx bats --tap --gather-test-outputs-in nested-logs/tests test/integration/nested.bats
+      - name: Make the log names valid for upload-artifact
+        if: always()
+        # bats names each gathered file after its test; upload-artifact refuses " : < > | * ? in a path
+        run: |
+          find nested-logs -depth -name '*[":<>|*?]*' -exec bash -c \
+            'for f; do b=${f##*/}; mv -- "$f" "${f%/*}/${b//[\":<>|*?]/_}"; done' _ {} +
       - uses: actions/upload-artifact@v7
         if: always()
         with:
