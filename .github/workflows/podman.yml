@@ -123,13 +123,21 @@ jobs:
           npm ci
           npm run build
       - name: VM sandboxes (test/integration/vm.bats)
+        # shell: bash is bash -eo pipefail, so bats' status comes through tee. The TAP it prints goes to
+        # tap.txt for the summary, and a JUnit report.xml next to it, both in the uploaded logs.
+        shell: bash
         run: |
           mkdir -p vm-logs
-          LOG=vm-logs npx bats --tap --gather-test-outputs-in vm-logs/tests test/integration/vm.bats
+          LOG=vm-logs npx bats --tap --report-formatter junit --output vm-logs \
+            --gather-test-outputs-in vm-logs/tests test/integration/vm.bats | tee vm-logs/tap.txt
+      - name: Summary of vm.bats
+        if: always()
+        run: test/integration/tap-summary.sh vm.bats vm-logs/tap.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Make the log names valid for upload-artifact
         if: always()
         # bats names each gathered file after its test; upload-artifact refuses " : < > | * ? in a path
         run: |
+          [ -d vm-logs ] || exit 0   # the job stopped before the tests made it
           find vm-logs -depth -name '*[":<>|*?]*' -exec bash -c \
             'for f; do b=${f##*/}; mv -- "$f" "${f%/*}/${b//[\":<>|*?]/_}"; done' _ {} +
       - uses: actions/upload-artifact@v7
@@ -160,14 +168,21 @@ jobs:
           npm install -g ./podman-agent-sandbox-*.tgz
           sandbox --version
       - name: nested-containers sandbox, with claude, mitm-proxy and proxy-client sandboxes inside
+        # As in podman-vm: TAP to tap.txt for the summary, and a JUnit report.xml.
+        shell: bash
         run: |
           mkdir -p nested-logs
           TARBALL=$(ls podman-agent-sandbox-*.tgz) LOG=nested-logs \
-            npx bats --tap --gather-test-outputs-in nested-logs/tests test/integration/nested.bats
+            npx bats --tap --report-formatter junit --output nested-logs \
+              --gather-test-outputs-in nested-logs/tests test/integration/nested.bats | tee nested-logs/tap.txt
+      - name: Summary of nested.bats
+        if: always()
+        run: test/integration/tap-summary.sh "nested.bats (${{ matrix.os }})" nested-logs/tap.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Make the log names valid for upload-artifact
         if: always()
         # bats names each gathered file after its test; upload-artifact refuses " : < > | * ? in a path
         run: |
+          [ -d nested-logs ] || exit 0   # the job stopped before the tests made it
           find nested-logs -depth -name '*[":<>|*?]*' -exec bash -c \
             'for f; do b=${f##*/}; mv -- "$f" "${f%/*}/${b//[\":<>|*?]/_}"; done' _ {} +
       - uses: actions/upload-artifact@v7
