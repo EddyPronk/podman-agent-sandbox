@@ -32,6 +32,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels its run that is still going: these jobs hold runners for minutes.
+concurrency:
+  group: podman-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   diagnose:
     strategy:
@@ -118,7 +123,15 @@ jobs:
           npm ci
           npm run build
       - name: VM sandboxes (test/integration/vm.bats)
-        run: bash test/integration/vm.bats vm-logs
+        run: |
+          mkdir -p vm-logs
+          LOG=vm-logs npx bats --tap --gather-test-outputs-in vm-logs/tests test/integration/vm.bats
+      - name: Make the log names valid for upload-artifact
+        if: always()
+        # bats names each gathered file after its test; upload-artifact refuses " : < > | * ? in a path
+        run: |
+          find vm-logs -depth -name '*[":<>|*?]*' -exec bash -c \
+            'for f; do b=${f##*/}; mv -- "$f" "${f%/*}/${b//[\":<>|*?]/_}"; done' _ {} +
       - uses: actions/upload-artifact@v7
         if: always()
         with:

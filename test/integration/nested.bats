@@ -49,6 +49,10 @@
 
 load helpers
 
+# A test that hangs (T38's apt-get stalled for the job's whole hour on ubuntu-24.04) fails after
+# this many seconds, with its output kept; the inner suites run as one test each, so it covers them too.
+BATS_TEST_TIMEOUT=${BATS_TEST_TIMEOUT:-900}
+
 # nested COMMAND [ARG ...]: run COMMAND inside, as this user, in a login shell like `sandbox enter`
 # (its PATH has the sandbox installed under test). The arguments are passed as they are.
 nested() { podman exec -u "$U" "$N" bash -lc '"$@"' bash "$@"; }
@@ -136,6 +140,7 @@ EOF
 # A test that makes something big removes it here, so that a failure doesn't leave it for the
 # tests after it (disk is short on a runner).
 teardown() {
+    stop_timeout_countdown
     case $BATS_TEST_DESCRIPTION in
         T29*) nested podman rm -f t29 >/dev/null 2>&1; nested rm -rf "$NSD/t29" ;;
         T38*) nested_rm rt rt2 ;;

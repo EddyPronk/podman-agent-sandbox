@@ -30,3 +30,16 @@ enter_quietly() {
     local f=$LOG/${BATS_TEST_DESCRIPTION%% *}-enter.log
     sandbox enter "$1" </dev/null >"$f" 2>&1 || { tail -n 30 "$f"; return 1; }
 }
+
+# stop_timeout_countdown: call it in teardown of a suite that sets BATS_TEST_TIMEOUT. When a test
+# fails, bats 1.13.0 no longer knows its countdown's PID (a local of a function that has returned by
+# then), so the countdown runs on and holds the output open: the run waits the whole timeout. This
+# stops it: the child of the test's shell whose own child is `sleep $BATS_TEST_TIMEOUT`. A test that
+# hangs is still stopped, since teardown runs after.
+stop_timeout_countdown() {
+    local p
+    [ -n "${BATS_TEST_TIMEOUT:-}" ] || return 0
+    for p in $(pgrep -P $$ || true); do
+        if pgrep -P "$p" -fx "sleep $BATS_TEST_TIMEOUT" >/dev/null; then kill "$p" 2>/dev/null || true; fi
+    done
+}

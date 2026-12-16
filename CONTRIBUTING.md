@@ -88,14 +88,22 @@ npm install -g --ignore-scripts ~/podman-agent-sandbox-X.Y.Z.tgz
     `inplace.bats` and `git-protection.bats`, each as one test, their results printed under it. The
     `podman` workflow runs it on GitHub. It needs `npm ci` first: it copies bats from `node_modules`
     into the sandbox.
+  - `vm.bats` tests `sandbox enter --vm` (V1–V14) on a host with krun and `/dev/kvm` (see its header
+    and [docs/microvm.md](docs/microvm.md)): `LOG=LOG_DIR npx bats --gather-test-outputs-in
+    LOG_DIR/tests test/integration/vm.bats`, after `npm ci` and `npm run build`. The `podman`
+    workflow runs it in its `podman-vm` job. V11 passes whether the VM starts or not, and says which
+    on a `# NOTE` line.
   - The integration tests are moving to [bats](https://github.com/bats-core/bats-core), one suite at a
-    time; `nested.bats` and the three suites it runs inside are done. bats, bats-support and
+    time; `nested.bats`, the three suites it runs inside, and `vm.bats` are done. bats, bats-support and
     bats-assert are devDependencies. A suite loads `helpers.bash`, keeps the test's id first in its
     name (`@test "T24 …"`), and cleans up in `setup_file` and `teardown_file`. Test bodies run with
     errexit on, so a command that may fail needs `|| true`, and a check that a command fails is `run`
     plus `assert_failure`, not `!`. `fail` only returns 1: in a helper, write `fail "…" || return`,
-    or the helper goes on when it runs without errexit (under `run`). The tests in a suite build on
-    each other in order, so `--filter` on one of them alone may fail.
+    or the helper goes on when it runs without errexit (under `run`). Wait for a background job by its
+    PID: with `BATS_TEST_TIMEOUT` set, a plain `wait` also waits for bats' timeout, and hangs until it
+    fires. A suite that sets `BATS_TEST_TIMEOUT` calls `stop_timeout_countdown` in `teardown`: bats
+    1.13.0 leaves the countdown running after a failed test, and waits for it. The tests in a suite build on each other in order, so `--filter` on one of them alone may
+    fail.
   - `proxy-network.bats` can also run on its own, against a running proxy and client:
     `PROXY=NAME CLIENT=NAME npx bats test/integration/proxy-network.bats`. T22 adds a line to the proxy's
     allowlist, and removes it again.
