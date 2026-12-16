@@ -1,7 +1,7 @@
 # Sandboxes on a GitHub runner with rootless podman: what the runner offers (diagnose), and a
 # sandbox from the nested-containers template that runs podman, a nested `open-network` sandbox, and a
 # mitm-proxy + proxy-client pair of its own (nested, test/integration/nested.bats), and VM sandboxes with
-# krun (podman-vm, test/integration/vm.sh).
+# krun (podman-vm, test/integration/vm.bats).
 # Not a required check. Runs by hand, and on PRs that change this file, the integration tests, the
 # templates (nested-containers, claude, proxy-client, mitm-proxy, offline), the code that writes the
 # seccomp profile (seccomp.ts, templates.ts, and json.ts, which checks what they read), or the code
@@ -32,6 +32,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels its run that is still going: these jobs hold runners for minutes.
+concurrency:
+  group: podman-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   diagnose:
     strategy:
@@ -58,7 +63,7 @@ jobs:
           df -h / /mnt || true
       - name: a rootless container
         run: podman run --rm docker.io/library/debian:trixie-slim cat /etc/os-release
-      # What test/integration/vm.sh needs (docs/microvm.md): /dev/kvm usable by the runner's user, and
+      # What test/integration/vm.bats needs (docs/microvm.md): /dev/kvm usable by the runner's user, and
       # krun (crun built with libkrun) on PATH. Reports only; the udev rule is the usual way to open
       # /dev/kvm on a GitHub runner.
       - name: KVM and krun (for a VM sandbox)
@@ -75,11 +80,11 @@ jobs:
           apt-cache policy crun libkrun1 libkrun-dev libkrunfw4 libkrunfw5 || true
           apt-cache search krun || true
 
-  # VM sandboxes (sandbox enter --vm, test/integration/vm.sh) with krun. Ubuntu doesn't package krun
+  # VM sandboxes (sandbox enter --vm, test/integration/vm.bats) with krun. Ubuntu doesn't package krun
   # (crun without +LIBKRUN, no libkrun or libkrunfw, seen in diagnose), so this installs
   # podman-krun-debian's release, built for Debian 13, into /usr/local. That it fits this Ubuntu is
   # checked, not assumed: krun-check.sh fails on a missing library or symbol version, test.sh boots
-  # a container under krun, then vm.sh runs the VM sandboxes for real. ubuntu-26.04 only: on 24.04
+  # a container under krun, then vm.bats runs the VM sandboxes for real. ubuntu-26.04 only: on 24.04
   # the release doesn't unpack (its usr/local/man symlink meets the runner's folder).
   podman-vm:
     runs-on: ubuntu-26.04
@@ -113,12 +118,20 @@ jobs:
         run: podman-krun-debian/install.sh krun-release/podman-krun-debian13-amd64-*.tar.gz
       - name: Every library and symbol version krun needs is on this Ubuntu
         run: test/integration/krun-check.sh
-      - name: Build this checkout (vm.sh runs bin/sandbox.js)
+      - name: Build this checkout (vm.bats runs bin/sandbox.js)
         run: |
           npm ci
           npm run build
-      - name: VM sandboxes (test/integration/vm.sh)
-        run: test/integration/vm.sh vm-logs
+      - name: VM sandboxes (test/integration/vm.bats)
+        run: |
+          mkdir -p vm-logs
+          LOG=vm-logs npx bats --tap --gather-test-outputs-in vm-logs/tests test/integration/vm.bats
+      - name: Make the log names valid for upload-artifact
+        if: always()
+        # bats names each gathered file after its test; upload-artifact refuses " : < > | * ? in a path
+        run: |
+          find vm-logs -depth -name '*[":<>|*?]*' -exec bash -c \
+            'for f; do b=${f##*/}; mv -- "$f" "${f%/*}/${b//[\":<>|*?]/_}"; done' _ {} +
       - uses: actions/upload-artifact@v7
         if: always()
         with:

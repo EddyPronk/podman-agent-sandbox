@@ -136,7 +136,7 @@ bundled templates' `remoteEnv` is just those three. The shell starts in the conf
 ## What it protects, and what it doesn't
 
 Measured with krun 1.30.1 and libkrun 1.19.6, first with the prototype this command follows (lab 34),
-then with `sandbox enter --vm` itself (`test/integration/vm.sh`, which passes: every rule above,
+then with `sandbox enter --vm` itself (`test/integration/vm.bats`, which passes: every rule above,
 detaching and reattaching, two `enter --vm` at once, a `--workspace` sandbox, the `open-network` template):
 
 - **The kernel is the guest's:** `uname -r` in the VM is the guest kernel (6.12.109), not the host's.
